@@ -32,7 +32,7 @@ async function poll(){
   finally{polling=false}
 }
 onMounted(()=>{run(async()=>{await refresh();await check()});timer=setInterval(()=>{now.value=Date.now();if((pending.value||state.value?.temporary_wifi)&&!busy.value&&!document.hidden&&Date.now()-lastPoll>=(pending.value?2000:15000))poll()},2000)})
-onUnmounted(()=>{stopped=true;revision++;clearInterval(timer)})
+onUnmounted(()=>{stopped=true;revision++;clearInterval(timer);emit('busy',false)})
 </script>
 <template><section class="card content temporary-internet"><h2>{{tr('Временный интернет для установки','Sozlash uchun vaqtinchalik internet','Temporary internet for setup')}}</h2>
 <p class="internet-status" role="status">{{reachable===null?tr('Проверяем сервер активации…','Faollashtirish serveri tekshirilmoqda…','Checking activation server…'):reachable?tr('Сервер активации доступен','Faollashtirish serveri mavjud','Activation server is reachable'):tr('Нет связи с сервером активации. Можно подключить точку доступа телефона или выбрать офлайн-активацию ниже.','Faollashtirish serveri bilan aloqa yo‘q. Telefon internetiga ulaning yoki quyida oflayn faollashtirishni tanlang.','Activation server is unreachable. Connect a phone hotspot or use offline activation below.')}}</p>
