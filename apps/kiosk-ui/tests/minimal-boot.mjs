@@ -10,6 +10,6 @@ try{
  await page.getByRole('heading',{name:'LABRIX',exact:true}).waitFor();
  await page.locator('img').evaluate(i=>i.decode());
  assert(await page.locator('img').evaluate(i=>i.naturalWidth>0));
- await page.waitForURL('http://127.0.0.1/launch');assert(attempts>=4);
+ await page.waitForURL(url=>url.pathname==='/launch'&&url.searchParams.has('startup'));assert(attempts>=4);
  console.log('PASS local boot splash remains during connection failure, then enters local launch screen');
 }finally{await browser.close()}

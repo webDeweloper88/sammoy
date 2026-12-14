@@ -13,7 +13,8 @@ try{
    return route.fulfill({contentType:'text/html',body:'<p>Destination</p>'});
   });
   await page.goto('http://factory.test/launch');
-  await page.waitForURL('http://factory.test/'+(complete?'wash':'install'));
+  await page.waitForURL(url=>url.pathname===(complete?'/wash':'/install'));
+  if(!complete)assert.match(new URL(page.url()).searchParams.get('startup'),/^\d+$/);
   assert.equal(calls,failFirst?2:1);await page.close();
  }
  console.log('PASS launch: fresh clone → install, commissioned → wash, service startup retry');

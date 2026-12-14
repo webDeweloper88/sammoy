@@ -13,6 +13,6 @@ xset -dpms
 xset s noblank
 install -d -m 0700 /home/kiosk/.config/sammoy2-chromium
 exec /usr/local/chromium/bin/chrome --kiosk --no-first-run --no-default-browser-check \
-  --disable-session-crashed-bubble --disable-features=Translate \
+  --disable-session-crashed-bubble --disable-features=Translate,OverscrollHistoryNavigation,TouchpadOverscrollHistoryNavigation --overscroll-history-navigation=0 \
   --user-data-dir=/home/kiosk/.config/sammoy2-chromium \
   http://127.0.0.1/launch
