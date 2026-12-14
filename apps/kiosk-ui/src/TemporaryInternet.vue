@@ -14,15 +14,25 @@ const request=(path,options={})=>api('/api/commissioning/network/'+path,options)
 function update(value){state.value=value;emit('status',value)}
 async function refresh(){update(await request('status'))}
 async function check(){reachable.value=(await api('/api/commissioning/internet')).reachable}
-async function run(fn){if(busy.value)return;busy.value=true;emit('busy',true);error.value='';try{await fn()}catch(e){error.value=e.message}finally{busy.value=false;emit('busy',false)}}
+async function run(fn){if(busy.value)return;revision++;busy.value=true;emit('busy',true);error.value='';try{await fn()}catch(e){error.value=e.message}finally{busy.value=false;emit('busy',false)}}
 async function connect(){try{update(await request('temporary-connect',{method:'POST',body:JSON.stringify(form)}))}finally{form.password=''}}
 async function confirm(){update(await request('confirm',{method:'POST',body:JSON.stringify({id:pending.value.id})}));open.value=false;await check()}
 async function disconnect(){update(await request('temporary-disconnect',{method:'POST',body:'{}'}));await check()}
 async function scan(){networks.value=(await request('wifi')).networks}
 function choose(event){const selected=networks.value.find(n=>n.ssid===event.target.value);if(selected)form.security=selected.security}
-let timer
-onMounted(()=>{run(async()=>{await refresh();await check()});timer=setInterval(()=>{now.value=Date.now();if((pending.value||state.value?.temporary_wifi)&&!busy.value&&!document.hidden)run(refresh)},2000)})
-onUnmounted(()=>clearInterval(timer))
+// Background observations must never acquire the user's action lock.
+// Ignore observations started before a manual action so stale status cannot
+// replace a successful connect/confirm/disconnect response.
+let timer,polling=false,revision=0,stopped=false,lastPoll=0
+async function poll(){
+  if(polling||busy.value||stopped)return
+  const version=revision;polling=true;lastPoll=Date.now()
+  try{const value=await request('status',{signal:AbortSignal.timeout(5000)});if(!stopped&&!busy.value&&version===revision)update(value)}
+  catch{/* A transient background failure must not clear user input or errors. */}
+  finally{polling=false}
+}
+onMounted(()=>{run(async()=>{await refresh();await check()});timer=setInterval(()=>{now.value=Date.now();if((pending.value||state.value?.temporary_wifi)&&!busy.value&&!document.hidden&&Date.now()-lastPoll>=(pending.value?2000:15000))poll()},2000)})
+onUnmounted(()=>{stopped=true;revision++;clearInterval(timer)})
 </script>
 <template><section class="card content temporary-internet"><h2>{{tr('Временный интернет для установки','Sozlash uchun vaqtinchalik internet','Temporary internet for setup')}}</h2>
 <p class="internet-status" role="status">{{reachable===null?tr('Проверяем сервер активации…','Faollashtirish serveri tekshirilmoqda…','Checking activation server…'):reachable?tr('Сервер активации доступен','Faollashtirish serveri mavjud','Activation server is reachable'):tr('Нет связи с сервером активации. Можно подключить точку доступа телефона или выбрать офлайн-активацию ниже.','Faollashtirish serveri bilan aloqa yo‘q. Telefon internetiga ulaning yoki quyida oflayn faollashtirishni tanlang.','Activation server is unreachable. Connect a phone hotspot or use offline activation below.')}}</p>

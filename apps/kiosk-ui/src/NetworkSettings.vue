@@ -19,11 +19,19 @@ const seconds=computed(()=>Math.max(0,Math.ceil((Number(state.value?.pending?.ex
 function mark(){dirty.value=true;emit('dirty',true);notice.value=''}
 function loadInterface(){const data=state.value?.interfaces.find(i=>i.interface===form.interface);if(data){Object.assign(form,data,{dns1:data.dns?.[0]||'',dns2:data.dns?.[1]||'',password:''});subnetMask.value=maskFromPrefix(data.prefix??24)}}
 async function refresh(){state.value=await request('status');if(!dirty.value && !state.value.pending)loadInterface()}
-async function run(fn){if(busy.value)return;busy.value=true;error.value='';try{await fn()}catch(e){error.value=e.message}finally{busy.value=false}}
+async function run(fn){if(busy.value)return;revision++;busy.value=true;error.value='';try{await fn()}catch(e){error.value=e.message}finally{busy.value=false}}
 async function apply(){if(form.mode==='static'){try{form.prefix=prefixFromMask(subnetMask.value)}catch{throw Error(tr('Укажите корректную маску подсети, например 255.255.255.0.','To‘g‘ri tarmoq niqobini kiriting, masalan 255.255.255.0.','Enter a valid subnet mask, for example 255.255.255.0.'))}}const body={interface:form.interface,mode:form.mode,address:form.address,prefix:form.prefix,gateway:form.gateway,dns:[form.dns1,form.dns2].filter(Boolean),ssid:form.ssid,password:form.password,security:form.security,...(temporaryChoice.value?{temporary:true}:{})};state.value=await request('apply',{method:'POST',body:JSON.stringify(body)});form.password='';confirm.value=false;dirty.value=false;emit('dirty',false)}
 async function disconnectTemporary(){state.value=await request('temporary-disconnect',{method:'POST',body:'{}'});loadInterface()}
 async function settle(action){state.value=await request(action,{method:'POST',body:JSON.stringify({id:state.value.pending.id})});notice.value=action==='confirm'?tr('Сеть сохранена','Tarmoq saqlandi','Network saved'):tr('Прежнее подключение восстановлено','Avvalgi ulanish tiklandi','Previous connection restored');loadInterface()}
-let timer;onMounted(()=>{run(refresh);timer=setInterval(()=>{now.value=Date.now();if(state.value?.pending&&!busy.value)run(refresh)},2000)});onUnmounted(()=>clearInterval(timer))
+let timer,polling=false,revision=0,stopped=false
+async function poll(){
+ if(polling||busy.value||stopped)return
+ const version=revision;polling=true
+ try{const value=await request('status',{signal:AbortSignal.timeout(5000)});if(!stopped&&!busy.value&&version===revision){state.value=value}}
+ catch{/* Keep the form and user controls usable during a status timeout. */}
+ finally{polling=false}
+}
+onMounted(()=>{run(refresh);timer=setInterval(()=>{now.value=Date.now();if(state.value?.pending&&!busy.value&&!document.hidden)poll()},2000)});onUnmounted(()=>{stopped=true;revision++;clearInterval(timer)})
 </script>
 <template><section class="card content"><h2>{{ tr('Сеть поста','Post tarmog‘i','Station network') }}</h2><p class="muted">{{ tr('Ethernet и Wi-Fi. После применения подтвердите новую связь за 90 секунд, иначе прежняя настройка восстановится.','Ethernet va Wi-Fi. Qo‘llagandan so‘ng 90 soniya ichida yangi ulanishni tasdiqlang, aks holda oldingi sozlama tiklanadi.','Ethernet and Wi-Fi. Confirm the new connection within 90 seconds or the previous configuration will be restored.') }}</p>
 <p class="network-help">{{tr('Пост работает с роутером вашей мойки. DHCP получает адрес автоматически. Для постоянного адреса выберите «Статический IP» и укажите параметры сети заказчика.','Post yuvish joyingiz routeri bilan ishlaydi. DHCP manzilni avtomatik oladi. Doimiy manzil uchun «Statik IP»ni tanlang va obyekt tarmog‘i parametrlarini kiriting.','The station uses your site router. DHCP assigns an address automatically. For a fixed address, choose Static IP and enter the customer network settings.')}}</p><div v-if="error" class="message error" role="alert">{{ error }}</div><div v-if="notice" class="message success" role="status">{{ notice }}</div>
