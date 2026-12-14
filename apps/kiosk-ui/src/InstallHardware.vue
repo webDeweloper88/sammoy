@@ -16,17 +16,20 @@ reconnecting:()=>tr('Ожидаем восстановления связи с �
 const resultText=computed(()=>messages[result.value]?.()||result.value)
 const errorText=computed(()=>messages[error.value]?.()||requestErrorText(error.value,props.language))
 const storageKey='labrix-install-hardware-job'
+const hasReceipt=ref(Boolean(sessionStorage.getItem(storageKey)))
 let stopped=false,timer=null,wake=null
 function setBusy(value){pending.value=value;emit('busy',value)}
 function delay(){return new Promise(resolve=>{wake=resolve;timer=setTimeout(resolve,2000)})}
 async function watchJob(id){
   setBusy(true)
+  const deadline=Date.now()+8*60*1000
   try{
     while(!stopped){
+      if(Date.now()>deadline){result.value='';error.value=tr('Пост долго не отвечает. Проверьте питание и сеть, затем проверьте состояние операции. Повторный запуск не требуется.','Post uzoq javob bermayapti. Quvvat va tarmoqni tekshirib, amal holatini qayta tekshiring.','The station is taking too long to respond. Check power and network, then check the operation status.');return}
       try{
         const job=await api('/api/system/actions/'+id)
         if(job.status==='completed'||job.status==='failed'){
-          sessionStorage.removeItem(storageKey)
+          sessionStorage.removeItem(storageKey);hasReceipt.value=false
           result.value='';error.value=''
           if(job.status==='failed')error.value='failed'
           else result.value='success'
@@ -34,7 +37,7 @@ async function watchJob(id){
         }
       }catch(e){
         if(e.status===404){
-          sessionStorage.removeItem(storageKey)
+          sessionStorage.removeItem(storageKey);hasReceipt.value=false
           error.value='missing'
           setBusy(false);return
         }
@@ -53,13 +56,24 @@ function newRequestId(){
 async function apply(){
   if(pending.value||props.disabled)return
   error.value='';result.value='';setBusy(true)
+  const existing=sessionStorage.getItem(storageKey)
+  if(existing){await watchJob(existing);return}
+  try{
+    const status=await api('/api/commissioning/status')
+    if(status.device?.requested?.type==='dry_fog'){
+      const wallet=await api('/api/commissioning/wallet'),cfg=wallet.configuration
+      if(cfg?.enabled&&(!cfg.device_wallet_enabled||cfg.device_types?.[String(cfg.local_post)]!=='dry_fog')){
+        throw Error(tr('На главном посту откройте «Мойка и сухой туман», укажите для этого номера «Сухой туман» и сохраните на главном и резервном. Затем повторите применение.','Asosiy postda «Yuvish va quruq tuman» bo‘limida ushbu post turini belgilang va ikkala tugunda saqlang. Keyin qayta qo‘llang.','On the primary, open Wash and dry fog, set this station to Dry fog and save on primary and standby. Then apply hardware again.'))
+      }
+    }
+  }catch(e){error.value=e;setBusy(false);return}
   const id=newRequestId()
   // Store before POST: a lost response must not result in a second operation.
-  sessionStorage.setItem(storageKey,id)
+  sessionStorage.setItem(storageKey,id);hasReceipt.value=true
   try{
     await api('/api/commissioning/hardware',{method:'POST',body:JSON.stringify({request_id:id})})
   }catch(e){
-    if(e.status>=400&&e.status<500){sessionStorage.removeItem(storageKey);error.value=e;setBusy(false);return}
+    if(e.status>=400&&e.status<500){sessionStorage.removeItem(storageKey);hasReceipt.value=false;error.value=e;setBusy(false);return}
     error.value=e
     // Keep the receipt: request acceptance may have preceded a network failure.
   }
@@ -73,5 +87,5 @@ onUnmounted(()=>{stopped=true;clearTimeout(timer);wake?.()})
   <p>{{tr('Подключите оборудование согласно выбранной модели платы и включите питание. Применение профиля перезапустит службы поста; выходы остаются выключенными.','Tanlangan plata modeliga mos uskunani ulang va quvvatini yoqing. Profil qo‘llanganda post xizmatlari qayta ishga tushadi; chiqishlar o‘chiq qoladi.','Connect the hardware for the selected board model and turn on its power. Applying the profile restarts station services; outputs remain OFF.')}}</p>
   <p v-if="pending" role="status">{{tr('Применяем оборудование. Дождитесь завершения…','Uskuna qo‘llanmoqda. Tugashini kuting…','Applying hardware. Please wait…')}}</p>
   <p v-if="result" role="status">{{resultText}}</p><p v-if="error" class="message error" role="alert">{{errorText}}</p>
-  <button class="primary" :disabled="disabled||pending" @click="apply">{{tr('Применить оборудование','Uskunani qo‘llash','Apply hardware')}}</button>
+  <button class="primary" :disabled="disabled||pending" @click="apply">{{hasReceipt?tr('Проверить состояние операции','Amal holatini tekshirish','Check operation status'):tr('Применить оборудование','Uskunani qo‘llash','Apply hardware')}}</button>
 </section></template>

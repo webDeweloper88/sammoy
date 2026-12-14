@@ -12,6 +12,15 @@ agent=importlib.util.module_from_spec(spec);spec.loader.exec_module(agent)
 
 
 class SystemAgentTests(unittest.TestCase):
+    def setUp(self):
+        # The maintenance tests use a disposable root and must never inspect
+        # the running host's protected board selection.
+        import sys
+        sys.path.insert(0,str(Path(__file__).parent))
+        import board_runtime
+        selected=patch.object(board_runtime,'board',return_value='cubie-a7a')
+        selected.start();self.addCleanup(selected.stop)
+
     def test_profile_off_proof_failure_restores_backend_without_starting_profile(self):
         with tempfile.TemporaryDirectory() as d:
             root=Path(d);bin_dir=root/'bin';bin_dir.mkdir();log=root/'commands'

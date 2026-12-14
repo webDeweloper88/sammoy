@@ -74,7 +74,7 @@ class OptionalCashTests(unittest.TestCase):
 
 class SerialReconnectTests(unittest.TestCase):
     def controller(self):
-        return main.ModbusController({'transport':{'device':'/dev/test','baud_rate':9600,'data_bits':8,'stop_bits':1,'response_timeout_ms':100,'slave_address':1},'outputs':[]})
+        return main.ModbusController({'transport':{'device':'/dev/test','baud_rate':9600,'data_bits':8,'stop_bits':1,'response_timeout_ms':100,'slave_address':1,'auto_assign_factory_address':False},'outputs':[]})
     def test_reconnect_releases_previous_serial_owner_before_opening(self):
         from unittest.mock import patch
         controller=self.controller();old=Mock();controller.client=old
@@ -117,6 +117,17 @@ class FactoryAddressTests(unittest.TestCase):
         r=Mock();r.isError.return_value=not ok;r.bits=[False]*8;return r
     def controller(self):
         return main.ModbusController({'transport':{'slave_address':1},'outputs':[]})
+    def test_legacy_single_board_map_discovers_factory_but_explicit_opt_out_is_preserved(self):
+        from unittest.mock import patch
+        for address,flag,expected in ((1,None,True),(1,False,False),(2,None,False)):
+            transport={'slave_address':address,'device':'/dev/test','baud_rate':9600,'data_bits':8,'stop_bits':1,'response_timeout_ms':250}
+            if flag is not None:transport['auto_assign_factory_address']=flag
+            c=main.ModbusController({'transport':transport,'outputs':[]})
+            client=Mock();client.connect.return_value=True
+            with patch.object(main,'ModbusSerialClient',return_value=client),patch.object(c,'_prepare_board_address') as prepare:
+                self.assertTrue(c.connect())
+                self.assertEqual(prepare.called,expected)
+
     def test_factory_first_then_change_and_verify_one(self):
         c=self.controller();client=Mock()
         client.read_coils.return_value=self.response()

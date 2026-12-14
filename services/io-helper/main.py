@@ -101,7 +101,9 @@ class ModbusController:
                 if not client.connect():
                     client.close()
                     return False
-                if self.transport.get("auto_assign_factory_address", False):
+                # A shipped controller has a dedicated single-board bus. Legacy
+                # maps predate the flag; explicit false still opts custom buses out.
+                if self.transport.get("auto_assign_factory_address", self.transport.get("slave_address") == 1):
                     self._prepare_board_address(client)
             except Exception:
                 client.close()
