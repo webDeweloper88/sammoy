@@ -3,6 +3,7 @@ import {maintenanceActive} from './maintenance-state.js'
 import SystemControls from './SystemControls.vue'
 import {computed,ref,reactive,onMounted,onUnmounted} from 'vue'
 import {api} from './api'
+import {readServiceLoginTrace} from './service-login-trace.js'
 import InputPolaritySettings from './InputPolaritySettings.vue'
 import BillFilterSettings from './BillFilterSettings.vue'
 import ContactSettings from './ContactSettings.vue'
@@ -55,7 +56,7 @@ async function act(){const action=confirmation.value; if(!action)return;
  if(action.type==='real'){await post('service/real-inputs');notice.value=tr('Используются реальные входы','Haqiqiy kirishlar ishlatilmoqda','Real inputs restored')}
  confirmation.value=null;await refresh();if(props.page==='maintenance')await loadEvents()
 }
-async function exportDiagnostics(){await refresh();if(stale.value)throw Error(tr('Нет свежих данных','Yangi ma’lumot yo‘q','No fresh data'));const copy=JSON.parse(JSON.stringify(snapshot.value,(key,value)=>/uid|password|token|secret/i.test(key)?undefined:value));delete copy.state.activeSessionCardUid;if(copy.rfid.data){delete copy.rfid.data.latest;delete copy.rfid.data.last_seen_at}const url=URL.createObjectURL(new Blob([JSON.stringify(copy,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='sammoy-diagnostics-'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+async function exportDiagnostics(){await refresh();if(stale.value)throw Error(tr('Нет свежих данных','Yangi ma’lumot yo‘q','No fresh data'));const copy=JSON.parse(JSON.stringify(snapshot.value,(key,value)=>/uid|password|token|secret/i.test(key)?undefined:value));copy.serviceLogin=readServiceLoginTrace();delete copy.state.activeSessionCardUid;if(copy.rfid.data){delete copy.rfid.data.latest;delete copy.rfid.data.last_seen_at}const url=URL.createObjectURL(new Blob([JSON.stringify(copy,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='sammoy-diagnostics-'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 const confirmTitle=computed(()=>{const type=confirmation.value?.type;return type==='test'?tr('Включить на 1 секунду: ','1 soniyaga yoqilsin: ','Turn on for 1 second: ')+name(confirmation.value.name):type==='off'?tr('Выключить все выходы?','Barcha chiqishlar o‘chirilsinmi?','Switch all outputs off?'):tr('Применить изменение?','O‘zgarish qo‘llansinmi?','Apply this change?')})
 let timer;onMounted(()=>{run(async()=>{await refresh();if(props.page==='connections')await loadConnection();if(props.page==='maintenance')await loadMaintenance()});timer=setInterval(()=>{now.value=Date.now();if(!document.hidden&&!busy.value)refresh()},2000)});onUnmounted(()=>clearInterval(timer))
 </script>
