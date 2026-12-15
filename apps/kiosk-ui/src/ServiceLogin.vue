@@ -6,19 +6,25 @@ import TouchKeyboard from './TouchKeyboard.vue'
 const pin=ref(''),error=ref(''),busy=ref(false)
 const lang=localStorage.getItem('sammoy-ui-language')||'ru'
 const tr=(ru,uz,en)=>({ru,uz,en}[lang]||ru)
+function traceSurface(event){
+ const target=event.target.closest('.primary')?'submit':event.target.closest('.touch-keyboard')?'keyboard':event.target.closest('input')?'pin':'other'
+ trace('surface-'+event.type.slice(7),event.pointerType,undefined,{primary:event.isPrimary,target})
+}
+function visibility(){trace(document.hidden?'hidden':'shown')}
+const pointerEvents=['pointerdown','pointerup','pointercancel']
 let timer,expiresAt
 function armTimeout(){clearTimeout(timer);timer=setTimeout(()=>location.replace('/wash'),Math.max(0,expiresAt-Date.now()))}
-onMounted(()=>{trace('open');sessionStorage.removeItem('sammoy-owner-token');expiresAt=Date.now()+45000;armTimeout()})
-onUnmounted(()=>clearTimeout(timer))
+onMounted(()=>{pointerEvents.forEach(type=>document.addEventListener(type,traceSurface,true));document.addEventListener('visibilitychange',visibility);trace('open');sessionStorage.removeItem('sammoy-owner-token');expiresAt=Date.now()+45000;armTimeout()})
+onUnmounted(()=>{clearTimeout(timer);pointerEvents.forEach(type=>document.removeEventListener(type,traceSurface,true));document.removeEventListener('visibilitychange',visibility)})
 function back(){location.replace('/wash')}
 let press=null,lastPointerSubmit=-Infinity
 function pressStart(event){
- trace('down',event.pointerType)
+ trace('down',event.pointerType,undefined,{primary:event.isPrimary})
  if(event.isPrimary&&event.button===0)press=event.pointerId
 }
 function pressCancel(event){trace('cancel',event.pointerType);press=null}
 function pressEnd(event){
- trace('up',event.pointerType)
+ trace('up',event.pointerType,undefined,{primary:event.isPrimary})
  const started=press===event.pointerId;press=null
  if(!started||!event.isPrimary||event.button!==0)return
  const box=event.currentTarget.getBoundingClientRect()
