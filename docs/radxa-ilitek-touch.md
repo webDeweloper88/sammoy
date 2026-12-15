@@ -39,3 +39,18 @@ three successive NFC sign-ins. Do not mark the hardware issue resolved until
 those checks pass. A host reboot alone is not evidence of a permanent fix.
 
 Source: https://github.com/gregkh/linux/tree/v5.15.147/drivers/hid
+
+## Follow-up after physically reconnecting touch USB
+
+After the user unplugged/reconnected the USB touch cable, five idle checks found
+zero active contacts, `BTN_TOUCH = 0`, and `hid-multitouch` bound correctly.
+Repeated physical NFC entry still exposed a separate sign-in-button issue, while
+the Return-to-wash button remained responsive. The temporary custom pointer-up
+handling and `touch-action: none` on Sign in were removed; Sign in now uses native
+HTML form submission with the existing PIN validation and in-flight request guard.
+
+Five repeated form entries on the actual kiosk Chromium passed with CDP-generated
+touches and all authentication POSTs intercepted by the test. No actual PIN guesses
+or authentication attempts were sent to the engine. This does not establish that
+repeated physical-touch sign-ins are fixed; user verification remains required.
+Temporary loopback browser debugging was removed after this test.

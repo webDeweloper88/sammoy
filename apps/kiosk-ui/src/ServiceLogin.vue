@@ -17,25 +17,6 @@ function armTimeout(){clearTimeout(timer);timer=setTimeout(()=>location.replace(
 onMounted(()=>{pointerEvents.forEach(type=>document.addEventListener(type,traceSurface,true));document.addEventListener('visibilitychange',visibility);trace('open');sessionStorage.removeItem('sammoy-owner-token');expiresAt=Date.now()+45000;armTimeout()})
 onUnmounted(()=>{clearTimeout(timer);pointerEvents.forEach(type=>document.removeEventListener(type,traceSurface,true));document.removeEventListener('visibilitychange',visibility)})
 function back(){location.replace('/wash')}
-let press=null,lastPointerSubmit=-Infinity
-function pressStart(event){
- trace('down',event.pointerType,undefined,{primary:event.isPrimary})
- if(event.isPrimary&&event.button===0)press=event.pointerId
-}
-function pressCancel(event){trace('cancel',event.pointerType);press=null}
-function pressEnd(event){
- trace('up',event.pointerType,undefined,{primary:event.isPrimary})
- const started=press===event.pointerId;press=null
- if(!started||!event.isPrimary||event.button!==0)return
- const box=event.currentTarget.getBoundingClientRect()
- if(event.clientX<box.left||event.clientX>box.right||event.clientY<box.top||event.clientY>box.bottom)return
- lastPointerSubmit=performance.now();enter()
-}
-function clickEnter(event){
- trace('click')
- if(event.detail>0&&performance.now()-lastPointerSubmit<1000)return
- enter()
-}
 async function enter(){
  if(busy.value)return
  error.value=''
@@ -53,8 +34,4 @@ async function enter(){
  }
 }
 </script>
-<template><main class="shell access-shell"><form class="card login" novalidate :aria-busy="busy" @submit.prevent="enter"><h1>{{tr('Вход Owner по карте','Owner karta orqali kirish','Owner card sign-in')}}</h1><label>PIN (4–12)<input v-model="pin" :readonly="busy" type="password" inputmode="numeric" data-keyboard="pin" maxlength="12" autocomplete="off" /></label><p role="alert" aria-live="polite">{{error}}</p><button type="button" class="primary" @pointerdown="pressStart" @pointerup="pressEnd" @pointercancel="pressCancel" @click="clickEnter" :disabled="busy">{{busy?tr('Проверяем PIN…','PIN tekshirilmoqda…','Checking PIN…'):tr('Войти','Kirish','Sign in')}}</button><button type="button" :disabled="busy" @click="back">{{tr('На экран мойки','Yuvish ekraniga','Return to wash')}}</button></form><TouchKeyboard :language="lang"/></main></template>
-<style scoped>
-/* A finger moving within the sign-in button must not start page scrolling. */
-button.primary { touch-action: none; }
-</style>
+<template><main class="shell access-shell"><form class="card login" novalidate :aria-busy="busy" @submit.prevent="enter"><h1>{{tr('Вход Owner по карте','Owner karta orqali kirish','Owner card sign-in')}}</h1><label>PIN (4–12)<input v-model="pin" :readonly="busy" type="password" inputmode="numeric" data-keyboard="pin" maxlength="12" autocomplete="off" /></label><p role="alert" aria-live="polite">{{error}}</p><button type="submit" class="primary" :disabled="busy">{{busy?tr('Проверяем PIN…','PIN tekshirilmoqda…','Checking PIN…'):tr('Войти','Kirish','Sign in')}}</button><button type="button" :disabled="busy" @click="back">{{tr('На экран мойки','Yuvish ekraniga','Return to wash')}}</button></form><TouchKeyboard :language="lang"/></main></template>
