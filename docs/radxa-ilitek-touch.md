@@ -54,3 +54,26 @@ touches and all authentication POSTs intercepted by the test. No actual PIN gues
 or authentication attempts were sent to the engine. This does not establish that
 repeated physical-touch sign-ins are fixed; user verification remains required.
 Temporary loopback browser debugging was removed after this test.
+
+## Reproduced missing fourth digit
+
+After the fixed PIN panel was deployed, physical entry could stop at `123`.
+The latest kernel checks showed released contacts when idle; the page trace
+included primary/non-primary overlapping contacts on the keypad. A browser test
+reproduced exactly `123` instead of `1234` when a second contact appeared during
+the fourth press. Chrome delivered pointer events but suppressed its generated
+click. This is independent of the previously missing kernel module.
+
+PIN-page controls now activate on the primary pointer's release inside the
+original control. Secondary contacts do not activate controls; generated clicks
+are deduplicated, and ordinary mouse/keyboard activation remains supported.
+Cancelled contacts and releases outside the original control do nothing.
+The keypad/control areas disable native gesture interpretation while being
+pressed. This handler is scoped to the PIN page, not machine output controls.
+
+The browser regression now covers the formerly failing fourth digit, overlapping
+contacts during Sign in, three repeated entries at portrait/landscape/mobile
+sizes, cancellation, outside release, mouse/keyboard and network errors.
+Repeated physical testing remains the acceptance check; the source of any extra
+physical contacts (overlapping fingers, palm, controller or electrical noise) is
+not established by these tests.

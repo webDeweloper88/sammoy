@@ -1,4 +1,12 @@
 import {chromium} from 'playwright';import assert from 'node:assert/strict';import {spawn} from 'node:child_process';
+async function ghostTap(page,locator){
+ const box=await locator.boundingBox(),cdp=await page.context().newCDPSession(page);
+ const finger={id:1,x:box.x+box.width/2,y:box.y+box.height/2},ghost={id:2,x:box.x+box.width/2+3,y:box.y+box.height/2+3};
+ await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[finger]});
+ await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[finger,ghost]});
+ await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[finger]});
+ await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await cdp.detach();
+}
 const origin='http://127.0.0.1:5218',server=spawn(process.execPath,['node_modules/vite/bin/vite.js','--host','127.0.0.1','--port','5218'],{stdio:'ignore'});let browser;
 try{
  for(let i=0;i<100;i++){try{await fetch(origin);break}catch{await new Promise(r=>setTimeout(r,100))}}
@@ -12,10 +20,25 @@ try{
    const initial=await submit.boundingBox();assert(initial.y>=0&&initial.y+initial.height<=height,'Submit visible without closing keypad');
    await submit.tap();await page.getByRole('alert').filter({hasText:'от 4 до 12'}).waitFor();assert.equal(calls,cycle);
    assert.deepEqual(await submit.boundingBox(),initial,'Validation does not move submit');
-   for(const digit of ['1','2','3','4'])await pad.getByRole('button',{name:digit,exact:true}).tap();
+   if(cycle===0){
+    const box=await pad.getByRole('button',{name:'4',exact:true}).boundingBox(),cdp=await page.context().newCDPSession(page);
+    for(const cancel of [true,false]){
+     const point={x:box.x+box.width/2,y:box.y+box.height/2};
+     await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point]});
+     if(cancel)await cdp.send('Input.dispatchTouchEvent',{type:'touchCancel',touchPoints:[]});
+     else{
+      await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:box.x+box.width+10,y:point.y}]});
+      await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+     }
+     assert.equal(await page.locator('input').inputValue(),'','Cancelled or outside release must not enter a digit');
+    }
+    await cdp.detach();
+   }
+   for(const digit of ['1','2','3'])await pad.getByRole('button',{name:digit,exact:true}).tap();
+   await ghostTap(page,pad.getByRole('button',{name:'4',exact:true}));
    assert.equal(await page.locator('input').inputValue(),'1234');assert.equal(await page.locator('.touch-keyboard').count(),0);
    assert.deepEqual(await submit.boundingBox(),initial,'PIN entry does not move submit');
-   await submit.tap();await page.getByRole('button',{name:'Проверяем PIN…',exact:true}).waitFor();
+   await ghostTap(page,submit);await page.getByRole('button',{name:'Проверяем PIN…',exact:true}).waitFor();
    assert(await page.getByRole('button',{name:'Проверяем PIN…',exact:true}).isDisabled());
    await page.getByRole('alert').filter({hasText:'Неверный PIN'}).waitFor();assert.equal(calls,cycle+1);
    assert.deepEqual(await submit.boundingBox(),initial,'Server error does not move submit');
@@ -38,5 +61,5 @@ try{
   else{await page.getByRole('alert').filter({hasText:'Нет ответа от поста'}).waitFor();assert(await page.getByRole('button',{name:'Войти',exact:true}).isEnabled())}
   await page.close();
  }
- console.log('PASS fixed PIN pad: 3 repeated entries across portrait/landscape/mobile, stable submit position, one request per touch, validation/network errors, keyboard and mouse');
+ console.log('PASS fixed PIN pad: 3 repeated entries across portrait/landscape/mobile, stable submit position, ghost contacts ignored, one request per touch, cancellation/outside release, validation/network errors, keyboard and mouse');
 }finally{await browser?.close();server.kill()}

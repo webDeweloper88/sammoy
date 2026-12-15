@@ -1,6 +1,7 @@
 <script setup>
 import {ref,onMounted,onUnmounted} from 'vue'
 import {api} from './api'
+import {touchActivate as vTouchActivate} from './touch-activate.js'
 import {traceServiceLogin as trace} from './service-login-trace.js'
 const pin=ref(''),error=ref(''),busy=ref(false)
 const lang=localStorage.getItem('sammoy-ui-language')||'ru'
@@ -42,14 +43,14 @@ async function enter(){
    <h1>{{tr('Вход Owner по карте','Owner karta orqali kirish','Owner card sign-in')}}</h1>
    <label>PIN (4–12)<input v-model="pin" :readonly="busy" type="password" inputmode="none" maxlength="12" autocomplete="off" /></label>
    <div class="service-pin-pad" role="group" :aria-label="tr('Цифровая клавиатура','Raqamli klaviatura','Numeric keypad')">
-    <button v-for="number in ['1','2','3','4','5','6','7','8','9']" :key="number" type="button" :disabled="busy" @click="digit(number)">{{number}}</button>
-    <button type="button" :disabled="busy" :aria-label="tr('Стереть цифру','Raqamni o‘chirish','Backspace')" @click="erase">⌫</button>
-    <button type="button" :disabled="busy" @click="digit('0')">0</button>
-    <button type="button" :disabled="busy" @click="clear">{{tr('Очистить','Tozalash','Clear')}}</button>
+    <button v-for="number in ['1','2','3','4','5','6','7','8','9']" :key="number" type="button" :disabled="busy" v-touch-activate="()=>digit(number)">{{number}}</button>
+    <button type="button" :disabled="busy" :aria-label="tr('Стереть цифру','Raqamni o‘chirish','Backspace')" v-touch-activate="erase">⌫</button>
+    <button type="button" :disabled="busy" v-touch-activate="()=>digit('0')">0</button>
+    <button type="button" :disabled="busy" v-touch-activate="clear">{{tr('Очистить','Tozalash','Clear')}}</button>
    </div>
    <p class="service-pin-message" role="alert" aria-live="polite">{{error}}</p>
-   <button type="submit" class="primary" :disabled="busy">{{busy?tr('Проверяем PIN…','PIN tekshirilmoqda…','Checking PIN…'):tr('Войти','Kirish','Sign in')}}</button>
-   <button type="button" :disabled="busy" @click="back">{{tr('На экран мойки','Yuvish ekraniga','Return to wash')}}</button>
+   <button type="submit" class="primary" v-touch-activate="enter" :disabled="busy">{{busy?tr('Проверяем PIN…','PIN tekshirilmoqda…','Checking PIN…'):tr('Войти','Kirish','Sign in')}}</button>
+   <button type="button" :disabled="busy" v-touch-activate="back">{{tr('На экран мойки','Yuvish ekraniga','Return to wash')}}</button>
   </form>
  </main>
 </template>
@@ -58,10 +59,11 @@ async function enter(){
 .service-pin-form { gap:16px; padding:24px; }
 .service-pin-form h1 { font-size:28px; line-height:1.25; margin:0; }
 .service-pin-pad { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
-.service-pin-pad button { min-height:64px; font-size:28px; border:1px solid var(--border); border-radius:4px; background:#eef1f5; color:#20252c; }
+.service-pin-pad button { touch-action:none; min-height:64px; font-size:28px; border:1px solid var(--border); border-radius:4px; background:#eef1f5; color:#20252c; }
 .service-pin-pad button:last-child { font-size:16px; }
 .service-pin-pad button:active { background:#d9e8fb; }
 .service-pin-message { height:48px; overflow:auto; margin:0; color:#92232b; font-size:16px; line-height:24px; }
+.service-pin-form>button { touch-action:none; }
 .service-pin-form>.primary { margin-top:0; }
-@media(min-height:1000px) { .service-login-shell { padding-top:48px; } .service-pin-pad button { min-height:80px; } }
+@media(min-height:1000px) { .service-login-shell { padding-top:48px; } .service-pin-pad button { touch-action:none; min-height:80px; } }
 </style>
