@@ -7,16 +7,18 @@ reported no direct-touch input property. The matching upstream 5.15.147
 loaded, and configured in `/etc/modules-load.d/labrix-touch.conf`.
 The device now exposes `INPUT_PROP_DIRECT` and 10 contact slots.
 
-Reproduce the driver installation on this exact kernel:
+**Status: experimental driver change reverted on 2026-12-15.**
+The module did not resolve the physical interaction problem. The user subsequently
+reported regressions in previously working wash-mode and payment-dialog controls.
+Because the kernel driver was the broadest change, it was rolled back before
+making further changes to customer controls. Missing `CONFIG_HID_MULTITOUCH` alone
+was insufficient evidence that the original driver caused the original PIN issue.
 
-```sh
-sudo /opt/sammoy/sammoy2/deploy/minimal-kiosk/install-ilitek-driver.sh
-```
-
-The script verifies pinned source hashes and module vermagic. It changes the
-kernel module installation and the touch device binding, not application data.
-It does not restart the kiosk or any wash service. Other kernels need their
-matching built-in/module driver; do not copy this binary across kernel versions.
+The original `hid-generic` binding has been restored, the custom module and its
+autoload file removed, and the kiosk browser restarted. The experimental installer
+was removed from the repository and `.7`; do not reintroduce it into golden images.
+Its historical source/build evidence remains in Git. Whether this rollback restores
+all physical interactions still requires the user's acceptance test.
 
 ## Remaining physical input issue
 
