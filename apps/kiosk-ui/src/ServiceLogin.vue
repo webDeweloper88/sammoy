@@ -5,17 +5,25 @@ import TouchKeyboard from './TouchKeyboard.vue'
 const pin=ref(''),error=ref(''),busy=ref(false)
 const lang=localStorage.getItem('sammoy-ui-language')||'ru'
 const tr=(ru,uz,en)=>({ru,uz,en}[lang]||ru)
-let timer
-onMounted(()=>{sessionStorage.removeItem('sammoy-owner-token');timer=setTimeout(()=>location.replace('/wash'),45000)})
+let timer,expiresAt
+function armTimeout(){clearTimeout(timer);timer=setTimeout(()=>location.replace('/wash'),Math.max(0,expiresAt-Date.now()))}
+onMounted(()=>{sessionStorage.removeItem('sammoy-owner-token');expiresAt=Date.now()+45000;armTimeout()})
 onUnmounted(()=>clearTimeout(timer))
 function back(){location.replace('/wash')}
 async function enter(){
  if(busy.value)return
- busy.value=true;error.value=''
+ error.value=''
+ if(!/^[0-9]{4,12}$/.test(pin.value)){error.value=tr('Введите PIN: от 4 до 12 цифр.','PIN kiriting: 4 dan 12 tagacha raqam.','Enter a PIN of 4 to 12 digits.');return}
+ if(!sessionStorage.getItem('sammoy-service-challenge')){error.value=tr('Приложите карту снова.','Kartani qayta qo‘ying.','Present the card again.');return}
+ busy.value=true;clearTimeout(timer)
  try{
-  const result=await api('/api/auth/service-pin',{method:'POST',body:JSON.stringify({challenge:sessionStorage.getItem('sammoy-service-challenge')||'',pin:pin.value})})
+  const result=await api('/api/auth/service-pin',{method:'POST',signal:AbortSignal.timeout(10000),body:JSON.stringify({challenge:sessionStorage.getItem('sammoy-service-challenge')||'',pin:pin.value})})
   sessionStorage.removeItem('sammoy-service-challenge');sessionStorage.setItem('sammoy-owner-token',result.access_token);sessionStorage.setItem('sammoy-service-session','1');location.replace('/owner/site')
- }catch(e){error.value=e.message;pin.value=''}finally{busy.value=false}
+ }catch(e){
+  error.value=e.status?e.message:tr('Нет ответа от поста. Проверьте связь и повторите вход.','Postdan javob yo‘q. Aloqani tekshiring va qayta kiring.','No response from the station. Check the connection and try again.')
+  if(e.status===403)pin.value=''
+  busy.value=false;armTimeout()
+ }
 }
 </script>
-<template><main class="shell"><form class="card login" @submit.prevent="enter"><h1>{{tr('Вход Owner по карте','Owner karta orqali kirish','Owner card sign-in')}}</h1><label>PIN (4–12)<input v-model="pin" type="password" inputmode="numeric" data-keyboard="pin" pattern="[0-9]{4,12}" minlength="4" maxlength="12" autocomplete="off" autofocus required /></label><p role="alert">{{error}}</p><button class="primary" :disabled="busy">{{tr('Войти','Kirish','Sign in')}}</button><button type="button" @click="back">{{tr('На экран мойки','Yuvish ekraniga','Return to wash')}}</button></form><TouchKeyboard :language="lang"/></main></template>
+<template><main class="shell access-shell"><form class="card login" novalidate :aria-busy="busy" @submit.prevent="enter"><h1>{{tr('Вход Owner по карте','Owner karta orqali kirish','Owner card sign-in')}}</h1><label>PIN (4–12)<input v-model="pin" :readonly="busy" type="password" inputmode="numeric" data-keyboard="pin" maxlength="12" autocomplete="off" /></label><p role="alert" aria-live="polite">{{error}}</p><button type="submit" class="primary" :disabled="busy">{{busy?tr('Проверяем PIN…','PIN tekshirilmoqda…','Checking PIN…'):tr('Войти','Kirish','Sign in')}}</button><button type="button" :disabled="busy" @click="back">{{tr('На экран мойки','Yuvish ekraniga','Return to wash')}}</button></form><TouchKeyboard :language="lang"/></main></template>

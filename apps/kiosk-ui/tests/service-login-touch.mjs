@@ -1,0 +1,38 @@
+import {chromium} from 'playwright';import assert from 'node:assert/strict';import {spawn} from 'node:child_process';
+const origin='http://127.0.0.1:5218',server=spawn(process.execPath,['node_modules/vite/bin/vite.js','--host','127.0.0.1','--port','5218'],{stdio:'ignore'});let browser;
+try{
+for(let i=0;i<100;i++){try{await fetch(origin);break}catch{await new Promise(r=>setTimeout(r,100))}}
+browser=await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE,headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
+for(const closeKeyboard of [false,true]){
+ const page=await browser.newPage({viewport:{width:1080,height:1920},hasTouch:true});let calls=0;
+ await page.addInitScript(()=>sessionStorage.setItem('sammoy-service-challenge','test-challenge'));
+ await page.route('**/api/auth/service-pin',async r=>{calls++;await new Promise(resolve=>setTimeout(resolve,600));await r.fulfill({status:403,contentType:'application/json',body:JSON.stringify({detail:'service_pin_invalid'})})});
+ await page.goto(origin+'/service-login');await page.locator('input').tap();
+ for(const key of ['1','2','3','4'])await page.locator('.touch-keyboard').getByRole('button',{name:key,exact:true}).tap();
+ if(closeKeyboard)await page.getByRole('button',{name:'Готово ✓',exact:true}).tap();
+ await page.getByRole('button',{name:'Войти',exact:true}).tap();
+ await page.getByRole('button',{name:'Проверяем PIN…',exact:true}).waitFor();
+ assert(await page.getByRole('button',{name:'Проверяем PIN…',exact:true}).isDisabled());
+ await page.waitForTimeout(900);assert.equal(calls,1,`One tap must submit, keyboard closed=${closeKeyboard}`);
+ assert.match(await page.getByRole('alert').innerText(),/Неверный PIN/);
+ await page.getByRole('button',{name:'Войти',exact:true}).tap();
+ assert.match(await page.getByRole('alert').innerText(),/от 4 до 12/);assert.equal(calls,1);
+ await page.close();
+}
+for(const outcome of ['network','success']){
+ const page=await browser.newPage({viewport:{width:1080,height:1920},hasTouch:true});
+ await page.addInitScript(()=>sessionStorage.setItem('sammoy-service-challenge','test-challenge'));
+ await page.route('**/api/auth/service-pin',r=>outcome==='network'?r.abort('failed'):r.fulfill({contentType:'application/json',body:JSON.stringify({access_token:'fixture-token'})}));
+ await page.route('**/owner/site',r=>r.fulfill({contentType:'text/html',body:'Owner destination'}));
+ await page.goto(origin+'/service-login');await page.locator('input').fill('1234');
+ await page.getByRole('button',{name:'Войти',exact:true}).tap();
+ if(outcome==='success'){
+  await page.waitForURL('**/owner/site');assert.equal(await page.evaluate(()=>sessionStorage.getItem('sammoy-owner-token')),'fixture-token');
+ }else{
+  await page.getByRole('alert').filter({hasText:'Нет ответа от поста'}).waitFor();
+  assert(await page.getByRole('button',{name:'Войти',exact:true}).isEnabled());assert.equal(await page.locator('input').inputValue(),'1234');
+ }
+ await page.close();
+}
+console.log('PASS service PIN: touch keypad and one-tap submit with keyboard open/closed');
+}finally{await browser?.close();server.kill()}
